@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -82,12 +83,12 @@ func (db *Database) GetCoachByID(id string) (*Coach, bool) {
 }
 
 func (c *Coach) HasCoachCert(projectType ProjectType) bool {
+	var parts []string
 	for _, cert := range c.Certified {
-		if CoachCert(projectType) == cert {
-			return true
-		}
+		parts = append(parts, string(cert))
 	}
-	return false
+	joined := "/" + strings.Join(parts, "/") + "/"
+	return strings.Contains(joined, "/"+string(projectType)+"/")
 }
 
 func (db *Database) CheckProjectConflict(projectID, date, timeStr string, duration int) bool {
@@ -156,4 +157,42 @@ func parseDateTime(date, timeStr string) (time.Time, error) {
 
 func timeOverlap(start1, end1, start2, end2 time.Time) bool {
 	return start1.Before(end2) && end1.After(start2)
+}
+
+func (db *Database) CreateBooking(projectID, group, contact, date, timeStr, coachID string) (*Booking, error) {
+	project, exists := db.GetProjectByID(projectID)
+	if !exists {
+		return nil, fmt.Errorf("项目 %s 不存在", projectID)
+	}
+
+	coach, exists := db.GetCoachByID(coachID)
+	if !exists {
+		return nil, fmt.Errorf("教练 %s 不存在", coachID)
+	}
+
+	if !coach.HasCoachCert(project.Type) {
+		return nil, fmt.Errorf("教练 %s 没有 %s 项目的资质", coach.Name, project.Type)
+	}
+
+	if db.CheckProjectConflict(projectID, date, timeStr, project.Duration) {
+		return nil, fmt.Errorf("项目 %s 在 %s %s 已有预约（时间冲突）", project.Name, date, timeStr)
+	}
+
+	if db.CheckCoachConflict(coachID, date, timeStr, project.Duration) {
+		return nil, fmt.Errorf("教练 %s 在 %s %s 已有排班（时间冲突）", coach.Name, date, timeStr)
+	}
+
+	booking := Booking{
+		ID:        fmt.Sprintf("B%d", time.Now().UnixNano()),
+		ProjectID: projectID,
+		Group:     group,
+		Contact:   contact,
+		Date:      date,
+		Time:      timeStr,
+		CoachID:   coachID,
+		CreatedAt: time.Now(),
+	}
+
+	db.Bookings = append(db.Bookings, booking)
+	return &booking, nil
 }

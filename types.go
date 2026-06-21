@@ -11,20 +11,22 @@ const (
 	TypeIndoor       ProjectType = "室内"
 )
 
-var ValidProjectTypes = map[ProjectType]bool{
-	TypeHighAltitude: true,
-	TypeGround:       true,
-	TypeWater:        true,
-	TypeIndoor:       true,
+func (pt ProjectType) IsValid() bool {
+	switch pt {
+	case TypeHighAltitude, TypeGround, TypeWater, TypeIndoor:
+		return true
+	}
+	return false
 }
 
 type CoachCert ProjectType
 
-var ValidCoachCerts = map[CoachCert]bool{
-	CoachCert(TypeHighAltitude): true,
-	CoachCert(TypeGround):       true,
-	CoachCert(TypeWater):        true,
-	CoachCert(TypeIndoor):       true,
+func (cc CoachCert) IsValid() bool {
+	switch cc {
+	case CoachCert(TypeHighAltitude), CoachCert(TypeGround), CoachCert(TypeWater), CoachCert(TypeIndoor):
+		return true
+	}
+	return false
 }
 
 type Project struct {

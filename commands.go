@@ -37,7 +37,7 @@ func AddProject(args []string) error {
 	}
 
 	projType := ProjectType(*typeStr)
-	if !ValidProjectTypes[projType] {
+	if !projType.IsValid() {
 		return fmt.Errorf("项目类型必须是: 高空/地面/水上/室内")
 	}
 
@@ -90,7 +90,7 @@ func AddCoach(args []string) error {
 			continue
 		}
 		cert := CoachCert(part)
-		if !ValidCoachCerts[cert] {
+		if !cert.IsValid() {
 			return fmt.Errorf("教练资质必须是: 高空/地面/水上/室内，无效值: %s", part)
 		}
 		certs = append(certs, cert)
@@ -147,41 +147,15 @@ func Book(args []string) error {
 	}
 
 	return Transaction(func(db *Database) error {
-		project, exists := db.GetProjectByID(projectID)
-		if !exists {
-			return fmt.Errorf("项目 %s 不存在", projectID)
+		booking, err := db.CreateBooking(projectID, *group, *contact, *date, *timeStr, *coachID)
+		if err != nil {
+			return err
 		}
 
-		coach, exists := db.GetCoachByID(*coachID)
-		if !exists {
-			return fmt.Errorf("教练 %s 不存在", *coachID)
-		}
+		project, _ := db.GetProjectByID(projectID)
+		coach, _ := db.GetCoachByID(*coachID)
 
-		if !coach.HasCoachCert(project.Type) {
-			return fmt.Errorf("教练 %s 没有 %s 项目的资质", coach.Name, project.Type)
-		}
-
-		if db.CheckProjectConflict(projectID, *date, *timeStr, project.Duration) {
-			return fmt.Errorf("项目 %s 在 %s %s 已有预约（时间冲突）", project.Name, *date, *timeStr)
-		}
-
-		if db.CheckCoachConflict(*coachID, *date, *timeStr, project.Duration) {
-			return fmt.Errorf("教练 %s 在 %s %s 已有排班（时间冲突）", coach.Name, *date, *timeStr)
-		}
-
-		bookingID := fmt.Sprintf("B%d", time.Now().UnixNano())
-		db.Bookings = append(db.Bookings, Booking{
-			ID:        bookingID,
-			ProjectID: projectID,
-			Group:     *group,
-			Contact:   *contact,
-			Date:      *date,
-			Time:      *timeStr,
-			CoachID:   *coachID,
-			CreatedAt: time.Now(),
-		})
-
-		fmt.Printf("预约成功: %s\n", bookingID)
+		fmt.Printf("预约成功: %s\n", booking.ID)
 		fmt.Printf("  项目: %s (%s)\n", project.Name, project.Type)
 		fmt.Printf("  团体: %s\n", *group)
 		fmt.Printf("  时间: %s %s\n", *date, *timeStr)
